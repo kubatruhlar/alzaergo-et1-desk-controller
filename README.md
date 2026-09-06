@@ -1,6 +1,8 @@
-# AlzaErgo ET1 Desk Controller for ESPHome
+> **⚠️ Safety disclaimer:** This is an unofficial DIY project supplied **as is**, without warranty. Desk-control wiring can damage the controller, desk, or connected equipment. Check every connection, test with the desk clear of obstacles, and use it at your own risk.
 
-> **Safety notice:** This is an unofficial DIY project supplied **as is**, without warranty. Desk-control wiring can damage the controller, desk, or connected equipment. Check every connection, test with the desk clear of obstacles, and use it at your own risk.
+# AlzaErgo ET1 Desk Controller for Home Assistant
+
+![Example Home Assistant tile card](tile_card.png)
 
 Turn an **AlzaErgo ET1** height-adjustable desk into a Home Assistant device. The configuration reads the desk height and handset lock state over UART, and provides controls for moving the desk, stopping it, selecting a target height, unlocking the handset, and recalling stored positions.
 
@@ -60,8 +62,6 @@ Update the example entity IDs to the IDs from your own Home Assistant instance, 
 ## Dashboard tile card
 
 The compact dashboard card shown below uses [Nerwyn's custom-card-features](https://github.com/Nerwyn/custom-card-features) for its action buttons and height slider. Install that custom card through HACS, then add [home_assistant/tile_card.yaml](home_assistant/tile_card.yaml) as a manual card and replace every example entity ID with yours.
-
-![Example Home Assistant tile card](tile_card.png)
 
 The three preset buttons recall the positions stored in the desk controller. Configure those positions with the physical handset before using them from Home Assistant.
 
