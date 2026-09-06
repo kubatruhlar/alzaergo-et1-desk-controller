@@ -1,0 +1,340 @@
+esphome:
+  name: alzaergo-table
+  friendly_name: AlzaErgo ET1 desk
+
+external_components:
+  # For the bundled local fallback, replace the GitHub source below with: components
+  - source: github://kubatruhlar/alzaergo-et1-desk-controller
+    components: [alzaergo_et1_desk_state]
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# Enable logging
+logger:
+  level: INFO
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+substitutions:
+  min_height: '62'
+  max_height: '128'
+  desktop_height: '3.5'
+  moving_up_stop_delta: '0.5'
+  moving_down_stop_delta: '0.7'
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 9600
+
+output:
+  - platform: gpio
+    pin: GPIO25
+    id: gpio_d1
+    inverted: true
+  - platform: gpio
+    pin: GPIO26
+    id: gpio_d2
+    inverted: true
+  - platform: gpio
+    pin:
+      number: GPIO27
+      mode:
+        output: true
+        open_drain: true
+    id: gpio_d3
+    inverted: true
+  - platform: gpio
+    pin:
+      number: GPIO14
+      mode:
+        output: true
+        open_drain: true
+    id: gpio_d4
+    inverted: true
+
+globals:
+  - id: last_raw_height
+    type: float
+    restore_value: false
+    initial_value: 'NAN'
+
+script:
+  # Live values for dashboard controls. Exclude these entities in HA recorder.
+  - id: publish_live_height
+    parameters:
+      height_cm: float
+    then:
+      - lambda: |-
+          if (isnan(height_cm)) return;
+          id(reported_height).publish_state(height_cm);
+          id(height_display).publish_state(
+              str_sprintf("%.1f cm (+${desktop_height} cm)", height_cm));
+          id(height_input).publish_state(height_cm);
+          float position = (height_cm - float(${min_height})) /
+                           (float(${max_height}) - float(${min_height}));
+          if (position < 0.0f) position = 0.0f;
+          if (position > 1.0f) position = 1.0f;
+          id(desk_cover).position = position;
+          id(desk_cover).publish_state();
+
+  # Re-armed only by a CHANGED height, not repeated identical UART reports.
+  # One second without a height change is treated as the end of movement.
+  - id: finish_height_burst
+    mode: restart
+    then:
+      - delay: 1s
+      - lambda: |-
+          const float h = id(height_sensor).state;
+          if (isnan(h)) return;
+          // Only publish a new settled value; live updates are independent.
+          if (isnan(id(history_height).state) ||
+              fabsf(h - id(history_height).state) >= 0.01f) {
+            id(history_height).publish_state(h);
+          }
+
+  - id: unset_all
+    then:
+      - output.turn_off: gpio_d1
+      - output.turn_off: gpio_d2
+      - output.turn_off: gpio_d3
+      - output.turn_off: gpio_d4
+
+alzaergo_et1_desk_state:
+  height:
+    # Keep every measurement available locally for precise motion control.
+    id: height_sensor
+    internal: true
+    unit_of_measurement: cm
+    accuracy_decimals: 1
+    device_class: distance
+    icon: mdi:arrow-expand-vertical
+    filters:
+      - filter_out: NaN
+    on_value:
+      then:
+        - lambda: |-
+            if (!isnan(id(last_raw_height)) &&
+                fabsf(x - id(last_raw_height)) < 0.01f) return;
+            id(last_raw_height) = x;
+            id(publish_live_height).execute(x);
+            id(finish_height_burst).execute();
+  lock:
+    id: lock_sensor
+
+# only needed, because the custom alzaergo_et1_desk_state component initializes a sensor and binary_sensor internally and it wouldn't build otherwise
+sensor:
+  - platform: template
+    name: desk_height
+    id: reported_height
+    unit_of_measurement: cm
+    accuracy_decimals: 1
+    device_class: distance
+    icon: mdi:arrow-expand-vertical
+    update_interval: never
+  # Recorded separately in HA: updates only after one second of stable height.
+  - platform: template
+    name: desk_height_history
+    id: history_height
+    unit_of_measurement: cm
+    accuracy_decimals: 1
+    device_class: distance
+    icon: mdi:history
+    update_interval: never
+
+text_sensor:
+  # Live display text for the dashboard tile. The numeric height remains unchanged.
+  - platform: template
+    name: desk_height_display
+    id: height_display
+    icon: mdi:desk
+    update_interval: never
+
+binary_sensor: []
+
+cover:
+  - platform: template
+    id: 'desk_cover'
+    icon: mdi:desk
+    name: 'Desk'
+    device_class: blind # makes it easier to integrate with Google/Alexa
+    has_position: true
+    position_action:
+      - cover.stop: desk_cover
+      - if:
+          condition:
+            - lambda: !lambda |-
+                return pos > ((id(height_sensor).state - float(${min_height})) / (float(${max_height}) - float(${min_height})));
+          then:
+            - cover.open: desk_cover
+            - wait_until:
+                lambda: |-
+                  return ((id(height_sensor).state - float(${min_height})) / (float(${max_height}) - float(${min_height}))) >= pos;
+            - script.execute:
+                id: unset_all
+          else:
+            - cover.close: desk_cover
+            - wait_until:
+                lambda: |-
+                  return ((id(height_sensor).state - float(${min_height})) / (float(${max_height}) - float(${min_height}))) <= pos;
+            - script.execute:
+                id: unset_all
+    stop_action:
+      - script.execute:
+          id: unset_all
+    open_action:
+      - if:
+          condition:
+            not:
+              - lock.is_unlocked: input_lock
+          then:
+            - lock.unlock: input_lock
+            - delay: 3s
+      - script.execute:
+          id: unset_all
+      - delay: 750ms
+      - output.turn_on: gpio_d2
+    close_action:
+      - if:
+          condition:
+            not:
+              - lock.is_unlocked: input_lock
+          then:
+            - lock.unlock: input_lock
+            - delay: 3s
+      - script.execute:
+          id: unset_all
+      - delay: 750ms
+      - output.turn_on: gpio_d3
+    optimistic: false
+
+number:
+  - platform: template
+    optimistic: false
+    update_interval: never
+    name: desk_height
+    id: height_input
+    unit_of_measurement: cm
+    icon: mdi:arrow-expand-vertical
+    mode: box
+    step: 0.1
+    min_value: ${min_height}
+    max_value: ${max_height}
+    device_class: 'distance'
+    set_action:
+      - if:
+          condition:
+            - lambda: !lambda |-
+                return x > id(height_sensor).state;
+          then:
+            - cover.open: desk_cover
+            - wait_until:
+                lambda: |-
+                  return id(height_sensor).state  >= x - ${moving_up_stop_delta};
+            - script.execute:
+                id: unset_all
+          else:
+            - cover.close: desk_cover
+            - wait_until:
+                lambda: |-
+                  return id(height_sensor).state <= x + ${moving_down_stop_delta};
+            - script.execute:
+                id: unset_all
+
+lock:
+  - platform: template
+    name: desk_input
+    entity_category: config
+    id: input_lock
+    lambda: |-
+      if (id(lock_sensor).state) {
+        return LOCK_STATE_LOCKED;
+      } else {
+        return LOCK_STATE_UNLOCKED;
+      }
+    unlock_action:
+      - lock.template.publish:
+          id: input_lock
+          state: UNLOCKING
+      - script.execute:
+          id: unset_all
+      - output.turn_on: gpio_d4
+      - delay: 3s
+      - script.execute:
+          id: unset_all
+    lock_action:
+      - lock.template.publish:
+          id: input_lock
+          state: LOCKING
+      - script.execute:
+          id: unset_all
+      - output.turn_on: gpio_d4
+      - delay: 3s
+      - script.execute:
+          id: unset_all
+
+button:
+  - platform: template
+    name: desk_mode_1
+    id: button_mode_1
+    icon: mdi:numeric-1-box
+    on_press:
+      - if:
+          condition:
+            not:
+              - lock.is_unlocked: input_lock
+          then:
+            - lock.unlock: input_lock
+            - delay: 3s
+      - output.turn_on: gpio_d1
+      - delay: 750ms
+      - script.execute:
+          id: unset_all
+  - platform: template
+    name: desk_mode_2
+    id: button_mode_2
+    icon: mdi:numeric-2-box
+    on_press:
+      - if:
+          condition:
+            not:
+              - lock.is_unlocked: input_lock
+          then:
+            - lock.unlock: input_lock
+            - delay: 3s
+      - output.turn_on: gpio_d2
+      - output.turn_on: gpio_d3
+      - delay: 750ms
+      - script.execute:
+          id: unset_all
+  - platform: template
+    name: desk_mode_3
+    id: button_mode_3
+    icon: mdi:numeric-3-box
+    on_press:
+      - if:
+          condition:
+            not:
+              - lock.is_unlocked: input_lock
+          then:
+            - lock.unlock: input_lock
+            - delay: 3s
+      - output.turn_on: gpio_d1
+      - output.turn_on: gpio_d3
+      - delay: 750ms
+      - script.execute:
+          id: unset_all

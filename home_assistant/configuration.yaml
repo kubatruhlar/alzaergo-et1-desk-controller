@@ -1,0 +1,9 @@
+# Merge into any existing recorder section in configuration.yaml.
+# Verify your entity IDs in HA, leave the history sensors recorded.
+recorder:
+  exclude:
+    entities:
+    - number.desk_area_alzaergo_table_et1_desk_height
+    - sensor.desk_area_alzaergo_table_et1_desk_height
+    - sensor.desk_area_alzaergo_table_et1_desk_height_display
+    - cover.desk_area_alzaergo_table_et1_desk

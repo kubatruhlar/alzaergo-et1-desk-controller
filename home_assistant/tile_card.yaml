@@ -1,0 +1,174 @@
+# Verify your entity IDs in HA
+type: tile
+grid_options:
+  rows:
+entity: sensor.desk_area_alzaergo_table_et1_desk_height_display
+name: AlzaErgo ET1 desk
+icon: mdi:desk
+color: brown
+show_entity_picture: false
+hide_state: false
+state_content: state
+vertical: false
+features:
+- type: custom:service-call
+  entries:
+  - type: button
+    icon: mdi:arrow-up
+    autofill_entity_id: false
+    tap_action:
+      action: perform-action
+      perform_action: cover.open_cover
+      target:
+        entity_id: cover.desk_area_alzaergo_table_et1_desk
+    thumb: default
+  - type: button
+    icon: mdi:stop
+    entity_id: cover.desk_area_alzaergo_table_et1_desk
+    autofill_entity_id: false
+    thumb: tile-icon
+    toggle_styles: false
+    styles: |
+      .icon {
+        color: var(--primary-text-color);
+      }
+    tap_action:
+      action: perform-action
+      perform_action: cover.stop_cover
+      target:
+        entity_id: cover.desk_area_alzaergo_table_et1_desk
+  - type: button
+    icon: mdi:arrow-down
+    autofill_entity_id: false
+    tap_action:
+      action: perform-action
+      perform_action: cover.close_cover
+      target:
+        entity_id: cover.desk_area_alzaergo_table_et1_desk
+- type: custom:service-call
+  entries:
+  - type: slider
+    entity_id: number.desk_area_alzaergo_table_et1_desk_height
+    icon: mdi:arrow-expand-vertical
+    unit_of_measurement: cm
+    tap_action:
+      action: perform-action
+      perform_action: number.set_value
+      data:
+        value: "{{ value | float }}"
+      target:
+        entity_id: number.desk_area_alzaergo_table_et1_desk_height
+    range:
+    - 62
+    - 128
+    step: 0.1
+    ticks: false
+    autofill_entity_id: false
+    haptics: true
+    thumb: default
+    styles: |-
+      .icon {
+        color: #74564A;
+      }
+  styles: |-
+    .icon {
+      z-index: 0;
+    }
+
+    input,
+    .background,
+    .active,
+    .thumb {
+      position: relative;
+      z-index: 1;
+    }
+- type: custom:service-call
+  entries:
+  - type: button
+    entity_id: number.desk_area_alzaergo_table_et1_desk_height
+    autofill_entity_id: false
+    icon: ''
+    label: '1'
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.desk_area_alzaergo_table_et1_desk_mode_1
+    unit_of_measurement: ''
+    thumb: default
+    styles: |
+      {% set height = value | float(-999) %}
+      {# Preset 1: replace 0 with its stored height in cm. #}
+      {% set preset = 0 %}
+      {% set active = preset >= 62 and preset <= 128 and ((height - preset) | abs) <= 0.301 %}
+      .background {
+        {% if active %}
+        background: #74564A;
+        opacity: 1;
+        {% endif %}
+      }
+      .label {
+        color: {{ '#FFFFFF' if active else 'var(--primary-text-color)' }};
+        font-weight: {{ '700' if active else '400' }};
+      }
+  - type: button
+    entity_id: number.desk_area_alzaergo_table_et1_desk_height
+    autofill_entity_id: false
+    icon: ''
+    label: '2'
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.desk_area_alzaergo_table_et1_desk_mode_2
+    unit_of_measurement: ''
+    thumb: default
+    styles: |
+      {% set height = value | float(-999) %}
+      {# Preset 2: replace 0 with its stored height in cm. #}
+      {% set preset = 0 %}
+      {% set active = preset >= 62 and preset <= 128 and ((height - preset) | abs) <= 0.301 %}
+      .background {
+        {% if active %}
+        background: #74564A;
+        opacity: 1;
+        {% endif %}
+      }
+      .label {
+        color: {{ '#FFFFFF' if active else 'var(--primary-text-color)' }};
+        font-weight: {{ '700' if active else '400' }};
+      }
+  - type: button
+    entity_id: number.desk_area_alzaergo_table_et1_desk_height
+    autofill_entity_id: false
+    icon: ''
+    label: '3'
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.desk_area_alzaergo_table_et1_desk_mode_3
+    unit_of_measurement: ''
+    thumb: default
+    styles: |
+      {% set height = value | float(-999) %}
+      {# Preset 3: replace 0 with its stored height in cm. #}
+      {% set preset = 0 %}
+      {% set active = preset >= 62 and preset <= 128 and ((height - preset) | abs) <= 0.301 %}
+      .background {
+        {% if active %}
+        background: #74564A;
+        opacity: 1;
+        {% endif %}
+      }
+      .label {
+        color: {{ '#FFFFFF' if active else 'var(--primary-text-color)' }};
+        font-weight: {{ '700' if active else '400' }};
+      }
+features_position: inline
+tap_action:
+  action: more-info
+  entity: sensor.desk_area_alzaergo_table_et1_desk_height_history
+icon_tap_action:
+  action: more-info
+  entity: sensor.desk_area_alzaergo_table_et1_desk_height_history
